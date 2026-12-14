@@ -60,7 +60,7 @@ supabase functions deploy submit-appointment-request
 
 The function has `verify_jwt = false` in `supabase/config.toml`; this is intentional because the public website form does not have a logged-in patient session. The function still validates the request server-side. Add any additional exact preview origins to `ALLOWED_ORIGINS` if needed.
 
-**Database migration is not yet committed in this repository.** Do not run SQL setup or test booking submissions until the reviewed migration file appears at `supabase/migrations/20261214123000_trueiv_init.sql` and has been checked against the current Supabase project. If an earlier TRUE IV schema was already applied, inspect it first rather than rerunning an initial migration against live data.
+**The initial database migration is now in the repository** at `supabase/migrations/20261214123000_trueiv_init.sql`. It creates the catalogue, booking-request, staff-access, clinical-review, appointment and availability tables, along with seed data and RLS policies. Before applying it, check the existing Supabase project: if the earlier TRUE IV schema was already installed manually or from a previous SQL package, do not blindly run this migration again. Compare the live schema and migration history first, then reconcile the migration state or apply only the genuinely missing changes. A migration file being present in GitHub does not mean it has been applied to Supabase.
 
 ## 5. Booking behaviour and limits
 
