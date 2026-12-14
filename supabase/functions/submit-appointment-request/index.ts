@@ -31,6 +31,8 @@ function corsHeaders(origin: string) {
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
     "Content-Type": "application/json",
   };
 }
@@ -73,7 +75,11 @@ Deno.serve(async (request) => {
 
   let body: Record<string, unknown>;
   try {
-    body = await request.json();
+    const parsed: unknown = await request.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return json(400, { error: "Request body must be a JSON object." }, origin!);
+    }
+    body = parsed as Record<string, unknown>;
   } catch {
     return json(400, { error: "Invalid JSON body." }, origin!);
   }
