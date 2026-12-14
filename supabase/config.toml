@@ -1,0 +1,2 @@
+[functions.submit-appointment-request]
+verify_jwt = false
