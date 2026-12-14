@@ -1,89 +1,94 @@
-# TRUE IV — Netlify deployment + Supabase backend test
+# TRUE IV — Netlify + Supabase deployment
 
-This is a plain HTML site packaged with a tiny Node build step. The build step copies the website to `dist/` and generates `supabase-config.js` from environment variables. Netlify publishes only `dist/`, so SQL migrations, Edge Function source, `.env.example`, and build scripts are not exposed as public website files.
+This repository contains the TRUE IV one-page website, a small Node build script, and the Supabase booking-request Edge Function. Netlify should publish only the generated `dist/` folder.
 
-## 1. Fix the Netlify root 404
+## 1. Netlify build settings
 
-The site entry page must be named `index.html` inside Netlify's publish directory. This package has `index.html` at the project root and builds it into `dist/index.html`.
+The repository is intended to deploy from its root on the `main` branch. The committed `netlify.toml` sets:
 
-For the existing GitHub-connected Netlify site:
+- Base directory: repository root (leave blank in the Netlify UI).
+- Build command: `node scripts/build.mjs`.
+- Publish directory: `dist`.
+- Node version: 20.
 
-1. Copy the contents of this package into the root of `nirmalkumar232000-oss/trueiv` (do not nest the folder).
-2. Commit and push to the branch connected to Netlify.
-3. In Netlify → Project configuration → Build & deploy → Build settings, use:
-   - Base directory: blank / repository root
-   - Build command: `node scripts/build.mjs`
-   - Publish directory: `dist`
-4. Trigger a new deploy. In Deploys → latest deploy → Deploy File Explorer, verify `/index.html` and `/supabase-config.js` exist.
+Do not set the publish directory to the repository root. The build must generate `dist/index.html` and `dist/supabase-config.js`.
 
-The included `netlify.toml` already sets these build values. If Netlify has conflicting UI overrides, make them match the file.
+After a commit reaches the connected branch, Netlify should start a deploy automatically when Git-based continuous deployment is enabled. Check the deploy log and Deploy File Explorer for both generated files.
 
-## 2. Add the two frontend environment variables in Netlify
+## 2. Netlify environment variables
 
-Open Netlify → Project configuration → Environment variables and add:
+In Netlify → Project configuration → Environment variables, set the following for the deploy contexts you use (Production, Deploy Previews and Branch deploys):
 
-| Variable | Value |
+| Name | Value |
 |---|---|
 | `SUPABASE_URL` | `https://vojobcudykchgfiqkkeo.supabase.co` |
-| `SUPABASE_PUBLISHABLE_KEY` | Use the `sb_publishable_...` key supplied for TRUE IV |
+| `SUPABASE_PUBLISHABLE_KEY` | The TRUE IV `sb_publishable_...` key |
 
-Enable the variables for the deploy context(s) you are testing (Production, Deploy Previews, Branch deploys). Then trigger a fresh deploy because environment variables are read at build time.
+Trigger a new deploy after changing environment variables. Netlify's build environment does not automatically load a `.env` file committed to the repository.
 
-The publishable key is expected to be present in the browser. Database RLS must still protect every table. Do not add a Supabase secret/service-role key here.
+The publishable key is designed for browser use. RLS must protect the database. Never put a Supabase secret key, service-role key, database password, or `sb_secret_...` value in Netlify frontend variables, `.env.example`, HTML, JavaScript, or GitHub.
 
-## 3. Local `.env` file
+## 3. Local build
 
-Copy `.env.example` to `.env` in the project root. It already contains the TRUE IV Supabase project URL and publishable key. Then run:
+For a local build:
+
+1. Copy `.env.example` to `.env` in the repository root.
+2. Run:
 
 ```bash
 node scripts/build.mjs
 ```
 
-The output will be generated in `dist/`. The actual `.env` is excluded by `.gitignore`; do not commit it. Netlify uses its dashboard environment variables, not a committed `.env` file.
+The generated site appears in `dist/`. The `.gitignore` excludes `.env`, `.env.*`, `dist/`, `node_modules/` and Netlify local state. Keep the real `.env` file out of GitHub.
 
-## 4. Supabase database and Edge Function
+## 4. Supabase setup status
 
-The database migration is at:
+The website calls the Edge Function:
 
-`supabase/migrations/20261214123000_trueiv_init.sql`
+`supabase/functions/submit-appointment-request/index.ts`
 
-Apply it in Supabase SQL Editor only after checking whether the earlier full schema was already applied. Do not rerun migrations blindly against an active database.
+The function is configured for a public browser request with origin validation, input validation, consent validation and a honeypot. It uses the Supabase Edge Function runtime's server-side secret environment; no service-role credential belongs in the browser.
 
-Deploy the server-side booking handler from the project root:
+Deploy it from the repository root after linking the correct Supabase project:
 
 ```bash
 supabase login
 supabase link --project-ref vojobcudykchgfiqkkeo
 supabase secrets set ALLOWED_ORIGINS=https://trueivtest.netlify.app
-supabase functions deploy submit-appointment-request --no-verify-jwt
+supabase functions deploy submit-appointment-request
 ```
 
-`SUPABASE_URL` and the project service-role credential are provided by the Supabase Edge Function runtime. If your project uses a newer secret key format, ensure the function's `SUPABASE_SECRET_KEYS` default maps correctly. Never put that key in `.env.example`, Netlify frontend variables, HTML, JavaScript, or GitHub.
+The function has `verify_jwt = false` in `supabase/config.toml`; this is intentional because the public website form does not have a logged-in patient session. The function still validates the request server-side. Add any additional exact preview origins to `ALLOWED_ORIGINS` if needed.
 
-For a Netlify deploy-preview URL, add its exact origin to `ALLOWED_ORIGINS` before testing. The Edge Function also allows preview subdomains ending in `--trueivtest.netlify.app`.
+**Database migration is not yet committed in this repository.** Do not run SQL setup or test booking submissions until the reviewed migration file appears at `supabase/migrations/20261214123000_trueiv_init.sql` and has been checked against the current Supabase project. If an earlier TRUE IV schema was already applied, inspect it first rather than rerunning an initial migration against live data.
 
-## 5. What the test build does
+## 5. Booking behaviour and limits
 
-- Loads the catalogue status from `service_categories`, `services`, `wellness_packages`, `consultation_types`, and `booking_interests`.
-- Submits consultation requests through the Supabase Edge Function `submit-appointment-request`.
-- Stores a pending row in `appointment_requests`. A submitted request is not a confirmed appointment; the clinic must confirm it separately.
+- The form submits a consultation *request*; the selected date and time are preferences, not confirmed availability.
+- The Edge Function creates a pending row in `appointment_requests`; it does not create a confirmed appointment.
+- Clinic staff must contact the visitor and confirm availability separately.
+- No live availability calendar, patient portal or staff dashboard is included in this deployment.
 
-## 6. Test checklist
+The website form should collect only the minimum contact and booking-preference details. Do not request diagnoses, medical history, allergies or medication lists through this public enquiry form. Collect clinical information later through an appropriately secured clinical intake process.
 
-1. Open `https://trueivtest.netlify.app/` and confirm the homepage loads without 404.
-2. Confirm the backend status shows catalogue counts.
-3. Submit a test request with test contact details and a future sample date/time.
-4. Confirm a pending row appears in `public.appointment_requests` with `source = 'website'`.
-5. Confirm no `public.appointments` row exists until the clinic confirms it.
-6. Remove test personal data after validation.
+## 6. Pre-launch checklist
+
+1. Confirm Netlify build settings and environment variables.
+2. Confirm the database migration has been reviewed and applied once.
+3. Deploy the Edge Function and check its logs.
+4. Test the public catalogue health check.
+5. Submit a test enquiry using fake contact details and confirm a pending request is stored.
+6. Confirm a test enquiry does not automatically create an appointment.
+7. Remove test data after validation.
+8. Add rate limiting or CAPTCHA, verify the privacy notice and consent wording, and complete clinical review of all service/package content before public launch.
 
 ## 7. Troubleshooting
 
-- **404 after deploy:** check that Netlify is using the repository root as Base directory, `node scripts/build.mjs` as Build command, and `dist` as Publish directory. Verify `dist/index.html` exists in the deploy file explorer.
-- **Backend config missing:** add both Netlify variables and redeploy; values are embedded into the generated `dist/supabase-config.js` during build.
-- **Catalogue status fails:** verify migration status, RLS public read policies, and that the key is the publishable key for this project.
-- **Booking submission fails:** verify the Edge Function is deployed, the exact site origin is allowed, and the schema/seed records exist. Check Supabase Edge Function logs.
+- **404:** verify the Netlify base directory is blank, build command is `node scripts/build.mjs`, and publish directory is `dist`. Confirm `dist/index.html` exists in the deploy file explorer.
+- **Supabase configuration missing:** confirm both frontend environment variables are set for the active deploy context and redeploy.
+- **Catalogue health check fails:** confirm the migration exists and has been applied, RLS read policies are active, and the publishable key belongs to this Supabase project.
+- **Booking request fails:** confirm the Edge Function is deployed, the website origin is allowed, the database objects/seeds exist, and the Supabase function logs show no runtime error.
 
-## Security / privacy notes
+## 8. Clinical content status
 
-The public form intentionally collects contact and booking-preference data only. Do not collect medical history, diagnoses, medication lists, or sensitive health details through this public enquiry form. Use an appropriately secured clinical intake process. Add bot protection/rate limiting and confirm the clinic privacy notice before public launch.
+The service and wellness-pack names are menu concepts, not approved treatment protocols. Ingredient selection, dose, formulation, compatibility, contraindications, patient eligibility, pricing and public claims require documented clinical and pharmacy review before any service is offered or advertised. In particular, do not treat the current website descriptions or package inclusions as fixed infusion formulations.
