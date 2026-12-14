@@ -1,0 +1,12 @@
+# Local secrets / environment files
+.env
+.env.*
+!.env.example
+
+# Generated build output
+dist/
+node_modules/
+.netlify/
+
+# Supabase local development state
+supabase/.temp/
