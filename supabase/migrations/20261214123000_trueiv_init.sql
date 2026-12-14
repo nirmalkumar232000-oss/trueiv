@@ -303,7 +303,7 @@ revoke all on public.staff_profiles,public.service_clinical_reviews,public.packa
 grant select on public.staff_profiles,public.appointment_requests,public.appointment_request_events,public.appointments to authenticated;
 grant update(status) on public.appointment_requests to authenticated;
 grant select,insert,update on public.appointment_request_private_notes,public.service_clinical_reviews,public.package_clinical_reviews to authenticated;
-grant insert,update,delete on public.clinic_availability_rules,public.clinic_closures to authenticated;
+grant select,insert,update,delete on public.clinic_availability_rules,public.clinic_closures to authenticated;
 grant insert,update on public.appointments to authenticated;
 grant all privileges on public.service_categories,public.services,public.service_clinical_reviews,public.wellness_packages,public.package_clinical_reviews,public.consultation_types,public.booking_interests,public.appointment_requests,public.appointment_request_private_notes,public.appointment_request_events,public.appointments,public.clinic_availability_rules,public.clinic_closures,public.staff_profiles to service_role;
 grant usage,select on sequence public.appointment_requests_request_number_seq to service_role;
