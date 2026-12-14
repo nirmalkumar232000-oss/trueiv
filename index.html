@@ -462,6 +462,7 @@ nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{nav.classLi
           <div class="booking-actions"><span></span><button class="booking-btn" id="bookingNext" type="button" disabled>Proceed to details →</button></div>
         </div>
         <form id="bookingForm" class="booking-hidden" novalidate>
+          <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden"><label for="bookingWebsite">Leave this field empty</label><input id="bookingWebsite" name="website" type="text" tabindex="-1" autocomplete="off"></div>
           <div id="bookingPanel2">
             <h2>Patient details</h2>
             <p>Share only the contact details needed to arrange your consultation request.</p>
@@ -712,7 +713,7 @@ nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{nav.classLi
           preferred_time: preferredTime,
           timezone: 'Asia/Kolkata',
           contact_consent: document.getElementById('bookingConsent').checked,
-          website: ''
+          website: document.getElementById('bookingWebsite').value
         })
       });
       const result = await response.json().catch(() => ({}));
@@ -792,11 +793,20 @@ nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{nav.classLi
     status.textContent = 'Supabase configuration missing · Add Netlify environment variables and redeploy.';
     return;
   }
-  const headers = { apikey: TRUEIV_SUPABASE_PUBLISHABLE_KEY };
-  const resources = ['service_categories', 'services', 'wellness_packages', 'consultation_types', 'booking_interests'];
+  const headers = {
+    apikey: TRUEIV_SUPABASE_PUBLISHABLE_KEY,
+    Authorization: `Bearer ${TRUEIV_SUPABASE_PUBLISHABLE_KEY}`
+  };
+  const resources = [
+    ['service_categories', 'slug'],
+    ['services', 'id'],
+    ['wellness_packages', 'id'],
+    ['consultation_types', 'id'],
+    ['booking_interests', 'id']
+  ];
   try {
-    const responses = await Promise.all(resources.map(async (table) => {
-      const response = await fetch(`${TRUEIV_SUPABASE_URL}/rest/v1/${table}?select=id&limit=100`, { headers });
+    const responses = await Promise.all(resources.map(async ([table, keyColumn]) => {
+      const response = await fetch(`${TRUEIV_SUPABASE_URL}/rest/v1/${table}?select=${keyColumn}&limit=100`, { headers });
       if (!response.ok) throw new Error(`${table}: HTTP ${response.status}`);
       return response.json();
     }));
