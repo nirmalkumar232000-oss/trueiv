@@ -41,6 +41,7 @@ if (publishableKey && !(publishableKey.startsWith('sb_publishable_') || publisha
 fs.rmSync(output, { recursive: true, force: true });
 fs.mkdirSync(output, { recursive: true });
 fs.copyFileSync(path.join(root, 'index.html'), path.join(output, 'index.html'));
+fs.copyFileSync(path.join(root, 'admin.html'), path.join(output, 'admin.html'));
 
 const publicConfig = {
   SUPABASE_URL: supabaseUrl,
